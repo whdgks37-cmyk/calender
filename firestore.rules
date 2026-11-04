@@ -2,12 +2,15 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // 부부 공유 공간의 정보를 가져오는 함수
     function coupleData(coupleId) {
       return get(
         /databases/$(database)/documents/couples/$(coupleId)
       ).data;
     }
 
+    // 로그인한 사용자가 부부 멤버인지 확인
     function isMember(coupleId) {
       return request.auth != null
         && exists(
@@ -16,6 +19,7 @@ service cloud.firestore {
         && request.auth.uid in coupleData(coupleId).memberUids;
     }
 
+    // 상대방에게 스티커를 붙이는지 확인
     function canGiveSticker(coupleId) {
       return isMember(coupleId)
         && (
@@ -31,18 +35,28 @@ service cloud.firestore {
         );
     }
 
+    // 부부 공유 공간
     match /couples/{coupleId} {
+
+      // 부부만 공유 공간 정보 읽기
       allow read: if request.auth != null
         && request.auth.uid in resource.data.memberUids;
+
+      // 멤버 및 역할 정보를 앱에서 변경하지 못하게 차단
       allow write: if false;
 
+      // 기존 일정 공유 기능 유지
       match /entries/{entryId} {
         allow read, write: if isMember(coupleId);
       }
 
+      // 칭찬 스티커
       match /stickers/{stickerId} {
+
+        // 부부 모두 스티커 확인 가능
         allow read: if isMember(coupleId);
 
+        // 상대방에게만 새로운 스티커 추가 가능
         allow create: if canGiveSticker(coupleId)
           && request.resource.data.keys().hasAll([
             'reason', 'recipient', 'createdAt', 'senderUid'
@@ -56,12 +70,13 @@ service cloud.firestore {
           && request.resource.data.createdAt is timestamp
           && request.resource.data.senderUid == request.auth.uid;
 
+        // 기존 스티커 수정 및 삭제 금지
         allow update, delete: if false;
       }
 
+      // 남편과 아내의 소원
       match /wishes/{recipient} {
-        allow read: if isMember(coupleId)
-          && recipient in ['me', 'wife'];
+        allow read: if isMember(coupleId);
 
         allow create, update: if isMember(coupleId)
           && recipient in ['me', 'wife']
@@ -81,6 +96,7 @@ service cloud.firestore {
       }
     }
 
+    // 나머지 데이터 접근 차단
     match /{document=**} {
       allow read, write: if false;
     }

@@ -254,6 +254,8 @@ class AppController extends ChangeNotifier {
         'updatedAt': FieldValue.serverTimestamp(),
         'updatedBy': FirebaseAuth.instance.currentUser?.uid,
       });
+      _wishes[recipient] = trimmedText;
+      _notifyIfActive();
       return true;
     } catch (error) {
       syncError = '소원 수정 실패: $error';
