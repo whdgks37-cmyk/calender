@@ -1,0 +1,72 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="부부가 일정과 칭찬을 공유하는 둘만의 공간">
+  <meta name="theme-color" content="#6E4B8B">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="우리달력">
+
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+
+  <title>우리의 달력</title>
+</head>
+
+<body>
+  <script>
+    (async function () {
+      const resetKey = "our-calendar-cache-fix-20261104";
+      const wasControlled =
+        "serviceWorker" in navigator &&
+        navigator.serviceWorker.controller !== null;
+
+      try {
+        // 이전 서비스 워커 등록 해제
+        if ("serviceWorker" in navigator) {
+          const registrations =
+            await navigator.serviceWorker.getRegistrations();
+
+          await Promise.all(
+            registrations.map(reg => reg.unregister())
+          );
+        }
+
+        // 이전 Flutter 캐시 삭제
+        if ("caches" in window) {
+          const names = await caches.keys();
+
+          await Promise.all(
+            names
+              .filter(name => name.startsWith("flutter-"))
+              .map(name => caches.delete(name))
+          );
+        }
+      } catch (error) {
+        console.warn("Flutter cache cleanup:", error);
+      }
+
+      // 이전 서비스 워커가 제어 중이었다면 한 번 새로고침
+      if (wasControlled && !sessionStorage.getItem(resetKey)) {
+        sessionStorage.setItem(resetKey, "done");
+        window.location.replace("/?pwa_fix=20261104");
+        return;
+      }
+
+      // 최신 Flutter 실행 파일 불러오기
+      const script = document.createElement("script");
+      script.src = "flutter_bootstrap.js?v=20261104-2";
+      script.async = true;
+      document.body.appendChild(script);
+    })();
+  </script>
+</body>
+</html>
