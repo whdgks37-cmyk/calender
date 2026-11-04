@@ -1,0 +1,88 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function coupleData(coupleId) {
+      return get(
+        /databases/$(database)/documents/couples/$(coupleId)
+      ).data;
+    }
+
+    function isMember(coupleId) {
+      return request.auth != null
+        && exists(
+          /databases/$(database)/documents/couples/$(coupleId)
+        )
+        && request.auth.uid in coupleData(coupleId).memberUids;
+    }
+
+    function canGiveSticker(coupleId) {
+      return isMember(coupleId)
+        && (
+          (
+            request.auth.uid == coupleData(coupleId).husbandUid
+            && request.resource.data.recipient == 'wife'
+          )
+          ||
+          (
+            request.auth.uid == coupleData(coupleId).wifeUid
+            && request.resource.data.recipient == 'me'
+          )
+        );
+    }
+
+    match /couples/{coupleId} {
+      allow read: if request.auth != null
+        && request.auth.uid in resource.data.memberUids;
+      allow write: if false;
+
+      match /entries/{entryId} {
+        allow read, write: if isMember(coupleId);
+      }
+
+      match /stickers/{stickerId} {
+        allow read: if isMember(coupleId);
+
+        allow create: if canGiveSticker(coupleId)
+          && request.resource.data.keys().hasAll([
+            'reason', 'recipient', 'createdAt', 'senderUid'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'reason', 'recipient', 'createdAt', 'senderUid'
+          ])
+          && request.resource.data.reason is string
+          && request.resource.data.reason.size() > 0
+          && request.resource.data.reason.size() <= 80
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.senderUid == request.auth.uid;
+
+        allow update, delete: if false;
+      }
+
+      match /wishes/{recipient} {
+        allow read: if isMember(coupleId)
+          && recipient in ['me', 'wife'];
+
+        allow create, update: if isMember(coupleId)
+          && recipient in ['me', 'wife']
+          && request.resource.data.keys().hasAll([
+            'text', 'updatedAt', 'updatedBy'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'text', 'updatedAt', 'updatedBy'
+          ])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 100
+          && request.resource.data.updatedAt is timestamp
+          && request.resource.data.updatedBy == request.auth.uid;
+
+        allow delete: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
