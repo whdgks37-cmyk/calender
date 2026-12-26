@@ -75,6 +75,13 @@ class AppController extends ChangeNotifier {
   bool get isWife =>
       FirebaseAuth.instance.currentUser?.uid == _wifeUid && _wifeUid != null;
 
+  bool canEditWish(PraiseRecipient recipient) {
+    return switch (recipient) {
+      PraiseRecipient.me => isHusband,
+      PraiseRecipient.wife => isWife,
+    };
+  }
+
   // 본인 칭찬판에는 스티커를 붙일 수 없음
   bool canGivePraise(PraiseRecipient recipient) {
     if (recipient == PraiseRecipient.wife) {
@@ -245,7 +252,12 @@ class AppController extends ChangeNotifier {
 
   Future<bool> updateWish(PraiseRecipient recipient, String text) async {
     final trimmedText = text.trim();
-    if (trimmedText.isEmpty || trimmedText.length > 100) return false;
+    if (!canEditWish(recipient) ||
+        trimmedText.isEmpty ||
+        trimmedText.length > 100) {
+      syncError = canEditWish(recipient) ? null : '본인의 소원만 수정할 수 있습니다.';
+      return false;
+    }
 
     try {
       syncError = null;
@@ -419,8 +431,7 @@ class AppController extends ChangeNotifier {
     if (user == null ||
         !canGivePraise(recipient) ||
         trimmedReason.isEmpty ||
-        trimmedReason.length > 80 ||
-        praiseCountFor(recipient) >= praiseTarget) {
+        trimmedReason.length > 80) {
       return false;
     }
 

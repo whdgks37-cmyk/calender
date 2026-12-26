@@ -25,7 +25,7 @@ class _PraisePageState extends State<PraisePage> {
         final praiseCount = controller.praiseCountFor(_recipient);
 
         final canGive = controller.canGivePraise(_recipient);
-        final isFull = praiseCount >= AppController.praiseTarget;
+        final hasReachedTarget = praiseCount >= AppController.praiseTarget;
 
         return Align(
           alignment: Alignment.topCenter,
@@ -59,7 +59,9 @@ class _PraisePageState extends State<PraisePage> {
                   recipient: _recipient,
                   praiseCount: praiseCount,
                   wish: controller.wishFor(_recipient),
-                  onEdit: () => _showWishSheet(context, _recipient),
+                  onEdit: controller.canEditWish(_recipient)
+                      ? () => _showWishSheet(context, _recipient)
+                      : null,
                 ),
 
                 const SizedBox(height: 16),
@@ -69,7 +71,7 @@ class _PraisePageState extends State<PraisePage> {
                 const SizedBox(height: 16),
 
                 FilledButton.icon(
-                  onPressed: canGive && !isFull
+                  onPressed: canGive
                       ? () => _showPraiseSheet(context, _recipient)
                       : null,
                   icon: const Icon(Icons.favorite),
@@ -88,11 +90,11 @@ class _PraisePageState extends State<PraisePage> {
                     ),
                   ),
 
-                if (isFull)
+                if (hasReachedTarget)
                   const Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text(
-                      '스티커 30개를 모두 채웠어요! 🎉',
+                      '스티커 30개 목표를 달성했어요! 계속 칭찬할 수 있어요. 🎉',
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -100,7 +102,7 @@ class _PraisePageState extends State<PraisePage> {
                 const SizedBox(height: 24),
 
                 Text(
-                  '${_recipientLabel(_recipient)}의 최근 칭찬',
+                  '${_recipientLabel(_recipient)}의 칭찬 목록',
                   style: Theme.of(context).textTheme.titleLarge
                       ?.copyWith(fontWeight: FontWeight.bold),
                 ),
@@ -113,21 +115,19 @@ class _PraisePageState extends State<PraisePage> {
                     '첫 번째 칭찬을 남겨 보세요.',
                   )
                 else
-                  ...stickers.reversed
-                      .take(5)
-                      .map(
-                        (sticker) => Card(
-                          color: Theme.of(context).colorScheme.surface,
-                          child: ListTile(
-                            leading: const CircleAvatar(child: Text('💜')),
-                            title: Text(sticker.reason),
-                            subtitle: Text(
-                              '${sticker.createdAt.month}월 '
-                              '${sticker.createdAt.day}일에 받은 칭찬',
-                            ),
-                          ),
+                  ...stickers.reversed.map(
+                    (sticker) => Card(
+                      color: Theme.of(context).colorScheme.surface,
+                      child: ListTile(
+                        leading: const CircleAvatar(child: Text('💜')),
+                        title: Text(sticker.reason),
+                        subtitle: Text(
+                          '${sticker.createdAt.month}월 '
+                          '${sticker.createdAt.day}일에 받은 칭찬',
                         ),
                       ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -227,7 +227,7 @@ class _PraisePageState extends State<PraisePage> {
                                   content: Text(
                                     controller.syncError ??
                                         '스티커를 붙일 수 없어요. '
-                                            '권한이나 개수를 확인해 주세요.',
+                                            '로그인 상태와 권한을 확인해 주세요.',
                                   ),
                                 ),
                               );
@@ -336,7 +336,7 @@ class _WishCard extends StatelessWidget {
   final PraiseRecipient recipient;
   final int praiseCount;
   final String wish;
-  final VoidCallback onEdit;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -378,11 +378,12 @@ class _WishCard extends StatelessWidget {
                 ],
               ),
             ),
-            IconButton(
-              tooltip: '소원 수정',
-              onPressed: onEdit,
-              icon: const Icon(Icons.edit_outlined),
-            ),
+            if (onEdit != null)
+              IconButton(
+                tooltip: '소원 수정',
+                onPressed: onEdit,
+                icon: const Icon(Icons.edit_outlined),
+              ),
           ],
         ),
       ),
@@ -430,7 +431,7 @@ class _StickerBoard extends StatelessWidget {
             const SizedBox(height: 8),
 
             LinearProgressIndicator(
-              value: praiseCount / AppController.praiseTarget,
+              value: (praiseCount / AppController.praiseTarget).clamp(0, 1),
               borderRadius: BorderRadius.circular(99),
               minHeight: 8,
             ),

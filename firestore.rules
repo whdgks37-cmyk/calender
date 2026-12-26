@@ -35,6 +35,21 @@ service cloud.firestore {
         );
     }
 
+    function canEditWish(coupleId, recipient) {
+      return isMember(coupleId)
+        && (
+          (
+            request.auth.uid == coupleData(coupleId).husbandUid
+            && recipient == 'me'
+          )
+          ||
+          (
+            request.auth.uid == coupleData(coupleId).wifeUid
+            && recipient == 'wife'
+          )
+        );
+    }
+
     // 부부 공유 공간
     match /couples/{coupleId} {
 
@@ -78,8 +93,7 @@ service cloud.firestore {
       match /wishes/{recipient} {
         allow read: if isMember(coupleId);
 
-        allow create, update: if isMember(coupleId)
-          && recipient in ['me', 'wife']
+        allow create, update: if canEditWish(coupleId, recipient)
           && request.resource.data.keys().hasAll([
             'text', 'updatedAt', 'updatedBy'
           ])

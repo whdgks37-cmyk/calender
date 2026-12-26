@@ -338,7 +338,7 @@ class _MonthCalendar extends StatelessWidget {
     final month = controller.visibleMonth;
     final firstDay = DateTime(month.year, month.month);
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
-    final leadingDays = firstDay.weekday - 1;
+    final leadingDays = firstDay.weekday % 7;
     final cellCount = ((leadingDays + daysInMonth + 6) ~/ 7) * 7;
 
     return Card(
@@ -384,7 +384,7 @@ class _MonthCalendar extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Row(
-                children: const ['월', '화', '수', '목', '금', '토', '일']
+                children: const ['일', '월', '화', '수', '목', '금', '토']
                     .map(
                       (label) => Expanded(
                         child: Center(
